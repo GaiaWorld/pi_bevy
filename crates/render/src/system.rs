@@ -4,7 +4,7 @@ use crate::{
     graph::graph::RenderGraph,
     render_windows::{prepare_window, RenderWindow},
     PiAsyncRuntime, PiRenderDevice, PiRenderGraph, PiRenderInstance,
-    PiRenderWindow, IS_RESUMED, PiScreenTexture, PiFirstSurface,
+    PiRenderWindow, IS_RESUMED, PiScreenTexture, PiFirstSurface, PiSafeAtlasAllocator,
 };
 // use bevy_ecs::prelude::{World, With};
 use bevy_window::{PrimaryWindow, Window};
@@ -34,6 +34,7 @@ pub(crate) fn run_frame_system<A: AsyncRuntime + AsyncRuntimeExt>(
     mut window: SingleResMut<PiRenderWindow>,
     primary_window: Query<&Window, With<PrimaryWindow>>,
     mut rg: SingleResMut<PiRenderGraph>,
+    atlas_allocator: SingleRes<PiSafeAtlasAllocator>,
 ) {
     if let Some(s) = world.get_single_res::<FrameSender>(){
         // println!("========= run_frame_system");
@@ -156,7 +157,8 @@ pub(crate) fn run_frame_system<A: AsyncRuntime + AsyncRuntimeExt>(
 		rt.block_on(present).unwrap();
 	}
 	
-
+	// 帧末统一释放延迟回收的 atlas 区域， 避免下一帧分配复用仍在使用的区域
+	atlas_allocator.0.flush_deferred();
 }
 
 

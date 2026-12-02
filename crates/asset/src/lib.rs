@@ -40,20 +40,22 @@ impl Plugin for PiAssetPlugin {
 		match &self.allocator {
 			Some(r) => {
 				app.world.insert_single_res(Allocator(r.clone()));
-				// 外部设置的资产分配器， 应该由外部负责资产整理
+				// APK 下外部 collect 接口已空实现，统一由 ECS 整理，避免跨线程借用同一个 ShareCell<Allocator>。
+				#[cfg(target_os = "android")]
 				app.add_system(End, collect);
+				#[cfg(all(feature="account_info", target_os = "android"))]
+				app.add_systems(End, account.after(collect));
 			},
 			None => {
 				app.world.insert_single_res(Allocator(Share::new(ShareCell::new(pi_assets::allocator::Allocator::new(total_capacity)))));
 				// 帧推结束前，整理资产（这里采用在帧推结束前整理资产， 而不是利用容量分配器自带的定时整理， 可以防止整理立即打断正在进行的其他system）
 				app.add_system(End, collect);
+				#[cfg(feature="account_info")]
+				app.add_systems(End, account.after(collect));
 			},
 		};
 		app.world.insert_single_res(self.asset_config.clone());
 		app.world.insert_single_res(CollectInterval(self.collect_interval));
-
-		#[cfg(feature="account_info")]
-		app.add_systems(End, account.after(collect));
 	}
 }
 
@@ -71,7 +73,10 @@ impl Default for LastCollectTime {
 pub fn collect(allocator: SingleResMut<Allocator>, last_collect_time: Local<LastCollectTime>, collect_interval: SingleRes<CollectInterval>) {
 	// 暂时设置为每秒整理， 这里间隔配置？TODO
 	if now_millisecond() - last_collect_time.0 > collect_interval.0 {
-		allocator.borrow_mut().collect(now_millisecond())
+		match allocator.0.try_borrow_mut() {
+			Ok(mut allocator) => allocator.collect(now_millisecond()),
+			Err(_) => log::warn!("asset collect skipped: allocator busy"),
+		}
 	}
 }
 

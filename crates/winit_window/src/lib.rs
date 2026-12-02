@@ -9,6 +9,8 @@ use winit::{dpi::PhysicalSize, window::Window};
 
 #[cfg(target_arch = "wasm32")]
 use winit::platform::web::WindowBuilderExtWebSys;
+#[cfg(target_arch = "wasm32")]
+use winit::platform::web::WindowExtWebSys;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub struct WinitPlugin {
@@ -94,7 +96,13 @@ pub struct WindowWrapper(Arc<Window>);
 
 impl CreateSurface for WindowWrapper {
     fn create_surface(&self, instance: &wgpu::Instance) -> wgpu::Surface<'static> {
-		instance.create_surface(self.0.clone()).unwrap()
+        #[cfg(not(target_arch = "wasm32"))]
+		{ instance.create_surface(self.0.clone()).unwrap() }
+
+        #[cfg(target_arch = "wasm32")]
+        {
+            instance.create_surface(wgpu::SurfaceTarget::canvas(self.0.canvas().clone())).unwrap()
+        }
     }
 }
 

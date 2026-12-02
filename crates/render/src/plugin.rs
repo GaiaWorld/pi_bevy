@@ -25,7 +25,6 @@ use pi_render::{
     },
 };
 use pi_world::prelude::{App, PostUpdate, Last, SystemSet, Plugin, IntoSystemConfigs};
-use std::mem::size_of;
 use wgpu::TextureView;
 use pi_render::components::view::target_alloc::FboRes;
 
@@ -155,14 +154,15 @@ impl Plugin for PiRenderPlugin {
                     &asset_config,
                     &mut allocator,
                 ),
-                ShareHomogeneousMgr::<RenderRes<UnuseTexture>>::new_with_config(
-                    pi_assets::homogeneous::GarbageEmpty(),
-                    &AssetDesc {
-                        ref_garbage: false,
-                        min: 10 * size_of::<UnuseTexture>(),
-                        weight: 5,
-                        timeout: 10 * 60 * 1000,
-                    },
+				ShareHomogeneousMgr::<RenderRes<UnuseTexture>>::new_with_config(
+					pi_assets::homogeneous::GarbageEmpty(),
+					&AssetDesc {
+						ref_garbage: false,
+						// 未用 RT 缓存按真实纹理字节计费：保留 32MB，超时 60s，避免全屏 RT 长期占显存。
+						min: 32 * 1024 * 1024,
+						weight: 5,
+						timeout: 60 * 1000,
+					},
                     &asset_config,
                     &mut allocator,
                 ),
