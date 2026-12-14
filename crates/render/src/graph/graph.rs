@@ -196,7 +196,7 @@ impl RenderGraph {
     pub fn remove_node(&mut self, label: impl Into<NodeLabel>) -> Result<NodeId, GraphError> {
         let r = self.imp.remove(label);
         if r.is_ok() {
-            self.node_count -= 1;
+            self.node_count = self.node_count.saturating_sub(1);
         }
         r
     }
